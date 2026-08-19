@@ -15,25 +15,24 @@ export function servePublicFiles () {
   return ({ params, query }: Request, res: Response, next: NextFunction) => {
     const file = params.file
 
-    if (!file.includes('/')) {
-      verify(file, res, next)
+    if (file && (endsWithAllowlistedFileType(file) || (file === 'incident-support.kdbx'))) {
+      const safeFile = security.cutOffPoisonNullByte(file)
+      verify(safeFile, res, next)
     } else {
       res.status(403)
-      next(new Error('File names cannot contain forward slashes!'))
+      next(new Error('Only .md and .pdf files are allowed!'))
     }
   }
 
   function verify (file: string, res: Response, next: NextFunction) {
-    if (file && (endsWithAllowlistedFileType(file) || (file === 'incident-support.kdbx'))) {
-      file = security.cutOffPoisonNullByte(file)
-
+    if (!file.includes('/') && !file.includes('\\')) {
       challengeUtils.solveIf(challenges.directoryListingChallenge, () => { return file.toLowerCase() === 'acquisitions.md' })
       verifySuccessfulPoisonNullByteExploit(file)
 
       res.sendFile(path.resolve('ftp/', file))
     } else {
       res.status(403)
-      next(new Error('Only .md and .pdf files are allowed!'))
+      next(new Error('File names cannot contain forward or backward slashes!'))
     }
   }
 
